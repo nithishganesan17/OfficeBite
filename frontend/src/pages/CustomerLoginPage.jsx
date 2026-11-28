@@ -92,7 +92,11 @@ export const CustomerLoginPage = () => {
       }
     } catch (err) {
       console.error('Customer login error:', err);
-      setErrorMessage('Please try again');
+      if (err.isInvalidPassword || err.response?.status === 401 || err.response?.status === 403) {
+        setErrorMessage('Password incorrect also check mail id');
+      } else {
+        setErrorMessage('Please try again');
+      }
     } finally {
       setIsSubmitting(false);
     }

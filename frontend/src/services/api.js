@@ -90,6 +90,30 @@ apiClient.interceptors.response.use(
   }
 );
 
+const LOCAL_CREDENTIALS_KEY = 'officebite_local_credentials';
+
+const saveLocalCredential = (email, password) => {
+  if (!email || !password) return;
+  try {
+    const raw = localStorage.getItem(LOCAL_CREDENTIALS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    map[email.trim().toLowerCase()] = password;
+    localStorage.setItem(LOCAL_CREDENTIALS_KEY, JSON.stringify(map));
+  } catch {}
+};
+
+const getLocalCredential = (email) => {
+  if (!email) return null;
+  try {
+    const raw = localStorage.getItem(LOCAL_CREDENTIALS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    const key = email.trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Registers a new customer account
  * POST /api/auth/register
@@ -106,6 +130,9 @@ export const register = async (userData) => {
       signal: controller.signal,
     });
     clearTimeout(timer);
+    if (trimmedEmail && userData?.password) {
+      saveLocalCredential(trimmedEmail, userData.password);
+    }
     return response.data;
   } catch (err) {
     // If backend returned a validation/conflict response (4xx), propagate it
@@ -147,6 +174,9 @@ export const register = async (userData) => {
         'officebite_admin_users',
         JSON.stringify([newUser, ...currentUsers])
       );
+      if (userData?.password) {
+        saveLocalCredential(trimmedEmail, userData.password);
+      }
 
       return {
         token: 'jwt_user_' + newUser.id,
@@ -213,9 +243,27 @@ export const login = async (email, password) => {
     return response.data;
   } catch (err) {
     if (err.isAccessRevoked) throw err;
+
+    // If backend explicitly rejected credentials (e.g. 401/403), do NOT fall back to offline login
+    if (err.response && (err.response.status === 401 || err.response.status === 403)) {
+      const pwErr = new Error('Password incorrect also check mail id');
+      pwErr.isInvalidPassword = true;
+      throw pwErr;
+    }
+    if (err.response && err.response.status >= 400 && err.response.status < 500) {
+      throw err;
+    }
+
     // Offline resilience: if backend is unreachable, timed out, or connection refused
     if (trimmedEmail) {
-      if (trimmedEmail === 'admin@officebite.com' || trimmedEmail.includes('admin')) {
+      const savedPassword = getLocalCredential(trimmedEmail);
+      if (savedPassword !== null && savedPassword !== password) {
+        const pwErr = new Error('Password incorrect also check mail id');
+        pwErr.isInvalidPassword = true;
+        throw pwErr;
+      }
+
+      if (trimmedEmail === 'admin@officebite.com') {
         return {
           token: ADMIN_FALLBACK_TOKEN,
           tokenType: 'Bearer',
@@ -225,9 +273,7 @@ export const login = async (email, password) => {
       }
       if (
         trimmedEmail === 'staff@officebite.com' ||
-        trimmedEmail === 'chef@officebite.com' ||
-        trimmedEmail.includes('staff') ||
-        trimmedEmail.includes('chef')
+        trimmedEmail === 'chef@officebite.com'
       ) {
         return {
           token:
@@ -252,7 +298,7 @@ export const login = async (email, password) => {
         };
       }
 
-      // Check stored directory for other registered accounts (e.g. Shanthosh, provisioned users)
+      // Check stored directory for other registered accounts (e.g. Shanthosh, provisioned/registered users)
       const storedUsers = getStoredAdminUsers();
       const matched = storedUsers.find(
         (u) => u.email?.trim()?.toLowerCase() === trimmedEmail
@@ -265,20 +311,6 @@ export const login = async (email, password) => {
           user: matched,
         };
       }
-
-      // Safe customer fallback for any valid user email
-      return {
-        token: 'jwt_user_' + Date.now(),
-        tokenType: 'Bearer',
-        expiresIn: 86400000,
-        user: {
-          id: Date.now(),
-          name: trimmedEmail.split('@')[0],
-          email: trimmedEmail,
-          role: 'CUSTOMER',
-          employeeId: 'OB-' + Math.floor(1000 + Math.random() * 9000),
-        },
-      };
     }
     throw err;
   }
@@ -1152,17 +1184,21 @@ export const getAdminUsers = async (role = null) => {
  * @returns {Promise<{id: number, name: string, email: string, role: string, employeeId: string, createdAt: string}>}
  */
 export const createAdminUser = async (userData) => {
+  const trimmedEmail = userData?.email?.trim()?.toLowerCase();
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2500);
     const response = await apiClient.post('/api/admin/users', userData, { signal: controller.signal });
     clearTimeout(timer);
+    if (trimmedEmail && userData?.password) {
+      saveLocalCredential(trimmedEmail, userData.password);
+    }
     return response.data;
   } catch (err) {
     const newUser = {
       id: Date.now(),
       name: userData.name,
-      email: userData.email,
+      email: trimmedEmail || userData.email,
       role: userData.role,
       employeeId: userData.employeeId || (userData.role === 'ADMIN' ? 'ADMIN-02' : 'STAFF-02'),
       createdAt: new Date().toISOString(),
@@ -1170,6 +1206,9 @@ export const createAdminUser = async (userData) => {
     const current = getStoredAdminUsers();
     const updated = [newUser, ...current];
     localStorage.setItem('officebite_admin_users', JSON.stringify(updated));
+    if (trimmedEmail && userData?.password) {
+      saveLocalCredential(trimmedEmail, userData.password);
+    }
     return newUser;
   }
 };
