@@ -94,7 +94,7 @@ export const RegisterPage = () => {
       } else if (err.response?.data?.message) {
         setErrorMessage(err.response.data.message);
       } else {
-        setErrorMessage('Unable to complete registration. Please verify backend is running on port 8081.');
+        setErrorMessage('Network failed');
       }
     } finally {
       setIsSubmitting(false);

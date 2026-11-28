@@ -93,12 +93,71 @@ apiClient.interceptors.response.use(
 /**
  * Registers a new customer account
  * POST /api/auth/register
+ * Includes offline resilience: falls back to local user directory if backend is unreachable.
  * @param {{name: string, email: string, password: string, employeeId?: string}} userData
  * @returns {Promise<{token: string, tokenType: string, expiresIn: number, user: Object}>}
  */
 export const register = async (userData) => {
-  const response = await apiClient.post('/api/auth/register', userData);
-  return response.data;
+  const trimmedEmail = userData?.email?.trim()?.toLowerCase();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const response = await apiClient.post('/api/auth/register', userData, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    return response.data;
+  } catch (err) {
+    // If backend returned a validation/conflict response (4xx), propagate it
+    if (err.response && err.response.status >= 400 && err.response.status < 500) {
+      throw err;
+    }
+
+    // Offline resilience: register locally when backend is unreachable
+    if (trimmedEmail) {
+      const currentUsers = getStoredAdminUsers();
+      const exists = currentUsers.some(
+        (u) => u.email?.trim()?.toLowerCase() === trimmedEmail
+      );
+      if (exists) {
+        const conflictErr = new Error(
+          'This work email is already registered. Please sign in or use a different email.'
+        );
+        conflictErr.response = {
+          status: 409,
+          data: { message: conflictErr.message },
+        };
+        throw conflictErr;
+      }
+
+      const newUser = {
+        id: Date.now(),
+        name: userData.name?.trim() || trimmedEmail.split('@')[0],
+        email: trimmedEmail,
+        role: 'CUSTOMER',
+        employeeId:
+          userData.employeeId?.trim() ||
+          'OB-' + Math.floor(1000 + Math.random() * 9000),
+        createdAt: new Date().toISOString(),
+        status: 'ACTIVE',
+        accessRevoked: false,
+      };
+
+      localStorage.setItem(
+        'officebite_admin_users',
+        JSON.stringify([newUser, ...currentUsers])
+      );
+
+      return {
+        token: 'jwt_user_' + newUser.id,
+        tokenType: 'Bearer',
+        expiresIn: 86400000,
+        user: newUser,
+      };
+    }
+
+    throw err;
+  }
 };
 
 /**

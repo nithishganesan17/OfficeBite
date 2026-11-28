@@ -340,7 +340,7 @@ export const AdminDashboardPage = ({ defaultTab = 'menu' }) => {
       } else if (resData?.message) {
         setDishFormError(resData.message);
       } else if (err.message && !err.response) {
-        setDishFormError('Network error: Unable to connect to backend server at port 8081. Please ensure the backend is running.');
+        setDishFormError('Network failed');
       } else {
         setDishFormError('Failed to save menu item. Please check all fields and try again.');
       }

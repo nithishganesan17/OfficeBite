@@ -206,9 +206,7 @@ export const CheckoutPage = () => {
           setErrorMessage(`Server responded with error ${err.response.status}. Please check backend logs.`);
         }
       } else if (err.request) {
-        setErrorMessage(
-          'Unable to reach OfficeBite backend API on port 8081. Ensure Spring Boot server is running.'
-        );
+        setErrorMessage('Network failed');
       } else {
         setErrorMessage(err.message || 'An unexpected error occurred during checkout.');
       }
