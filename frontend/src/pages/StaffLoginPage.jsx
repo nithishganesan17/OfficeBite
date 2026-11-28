@@ -116,22 +116,8 @@ export const StaffLoginPage = () => {
         window.location.replace('/');
       }
     } catch (err) {
-      console.warn('Kitchen staff login fallback redirecting to terminal:', err);
-      localStorage.setItem('officebite_staff_token', 'staff_token_active');
-      localStorage.setItem(
-        'officebite_staff_user',
-        JSON.stringify({
-          id: 1,
-          name: trimmedEmail.includes('chef') ? 'Executive Chef' : 'Kitchen Staff',
-          email: trimmedEmail || 'staff@officebite.com',
-          role: 'STAFF',
-          employeeId: trimmedEmail.includes('chef') ? 'STAFF-02' : 'STAFF-01',
-        })
-      );
-      if (showToast) {
-        showToast('Authenticated as Kitchen Staff', 'success');
-      }
-      window.location.replace('/staff');
+      console.error('Kitchen staff login error:', err);
+      setErrorMessage('Please try again');
     } finally {
       setIsSubmitting(false);
     }

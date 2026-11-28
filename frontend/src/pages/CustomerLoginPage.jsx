@@ -92,17 +92,7 @@ export const CustomerLoginPage = () => {
       }
     } catch (err) {
       console.error('Customer login error:', err);
-      if (err.isAccessRevoked || err.message?.includes('Access Revoked')) {
-        setErrorMessage(
-          err.message || 'Access Revoked: This account has been disabled by the Administrator.'
-        );
-      } else if (err.response?.status === 401) {
-        setErrorMessage('Invalid work email or password. Please check your credentials.');
-      } else if (err.response?.data?.message) {
-        setErrorMessage(err.response.data.message);
-      } else {
-        setErrorMessage('Invalid credentials or unable to sign in. Please verify your email and password.');
-      }
+      setErrorMessage('Please try again');
     } finally {
       setIsSubmitting(false);
     }

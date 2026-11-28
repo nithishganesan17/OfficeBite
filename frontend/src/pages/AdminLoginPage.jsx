@@ -81,17 +81,7 @@ export const AdminLoginPage = () => {
       }
     } catch (err) {
       console.error('Administrator login error:', err);
-      if (err.isRoleMismatch) {
-        setErrorMessage(
-          `Access Denied: Account '${trimmedEmail}' does not have Administrator privileges.`
-        );
-      } else if (err.response?.status === 401) {
-        setErrorMessage('Invalid administrator credentials. Access to management operations is restricted.');
-      } else if (err.response?.data?.message) {
-        setErrorMessage(err.response.data.message);
-      } else {
-        setErrorMessage('Invalid administrator credentials. Please check your email and password.');
-      }
+      setErrorMessage('Please try again');
     } finally {
       setIsSubmitting(false);
     }
