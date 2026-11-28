@@ -117,8 +117,10 @@ export const StaffLoginPage = () => {
       }
     } catch (err) {
       console.error('Kitchen staff login error:', err);
-      if (err.isInvalidPassword || err.response?.status === 401 || err.response?.status === 403) {
-        setErrorMessage('Password incorrect also check mail id');
+      if (err.isEmailNotFound) {
+        setErrorMessage('mail id not found');
+      } else if (err.isInvalidPassword || err.response?.status === 401 || err.response?.status === 403) {
+        setErrorMessage('password incorrect!');
       } else {
         setErrorMessage('Please try again');
       }

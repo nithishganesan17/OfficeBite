@@ -244,9 +244,26 @@ export const login = async (email, password) => {
   } catch (err) {
     if (err.isAccessRevoked) throw err;
 
-    // If backend explicitly rejected credentials (e.g. 401/403), do NOT fall back to offline login
+    // If backend explicitly rejected credentials (e.g. 401/403/404), do NOT fall back to offline login
+    if (err.response && err.response.status === 404) {
+      const notFoundErr = new Error('mail id not found');
+      notFoundErr.isEmailNotFound = true;
+      throw notFoundErr;
+    }
     if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-      const pwErr = new Error('Password incorrect also check mail id');
+      const knownEmails = [
+        'admin@officebite.com',
+        'staff@officebite.com',
+        'chef@officebite.com',
+        'srikanth@gmail.com',
+        ...getStoredAdminUsers().map((u) => u.email?.trim()?.toLowerCase()).filter(Boolean),
+      ];
+      if (trimmedEmail && !knownEmails.includes(trimmedEmail)) {
+        const notFoundErr = new Error('mail id not found');
+        notFoundErr.isEmailNotFound = true;
+        throw notFoundErr;
+      }
+      const pwErr = new Error('password incorrect!');
       pwErr.isInvalidPassword = true;
       throw pwErr;
     }
@@ -258,7 +275,7 @@ export const login = async (email, password) => {
     if (trimmedEmail) {
       const savedPassword = getLocalCredential(trimmedEmail);
       if (savedPassword !== null && savedPassword !== password) {
-        const pwErr = new Error('Password incorrect also check mail id');
+        const pwErr = new Error('password incorrect!');
         pwErr.isInvalidPassword = true;
         throw pwErr;
       }
@@ -311,6 +328,11 @@ export const login = async (email, password) => {
           user: matched,
         };
       }
+
+      // Email is not registered anywhere
+      const notFoundErr = new Error('mail id not found');
+      notFoundErr.isEmailNotFound = true;
+      throw notFoundErr;
     }
     throw err;
   }
