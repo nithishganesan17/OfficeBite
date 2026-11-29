@@ -237,7 +237,7 @@ export const isUserAccessRevoked = (email) => {
   return false;
 };
 
-export const login = async (email, password, { autoRegisterCustomer = false } = {}) => {
+export const login = async (email, password) => {
   const trimmedEmail = email?.trim()?.toLowerCase();
   if (isUserAccessRevoked(trimmedEmail)) {
     const err = new Error('Access Revoked: Staff permissions for this account have been removed by the Administrator.');
@@ -286,22 +286,6 @@ export const login = async (email, password, { autoRegisterCustomer = false } = 
     // If backend explicitly rejected credentials (e.g. 401/403/404), do NOT fall back to offline login
     if (err.response && (err.response.status === 401 || err.response.status === 403 || err.response.status === 404)) {
       if (trimmedEmail && !knownEmails.includes(trimmedEmail)) {
-        if (autoRegisterCustomer) {
-          try {
-            return await register({
-              name: trimmedEmail.split('@')[0],
-              email: trimmedEmail,
-              password,
-            });
-          } catch (regErr) {
-            if (regErr.response?.status === 409) {
-              const pwErr = new Error('Check your password');
-              pwErr.isInvalidPassword = true;
-              throw pwErr;
-            }
-            throw regErr;
-          }
-        }
         const notFoundErr = new Error('Check your mail');
         notFoundErr.isEmailNotFound = true;
         throw notFoundErr;
@@ -370,15 +354,6 @@ export const login = async (email, password, { autoRegisterCustomer = false } = 
           expiresIn: 86400000,
           user: matched,
         };
-      }
-
-      // If on customer login and email is not registered yet, register and store for Admin visibility
-      if (autoRegisterCustomer) {
-        return await register({
-          name: trimmedEmail.split('@')[0],
-          email: trimmedEmail,
-          password,
-        });
       }
 
       // Email is not registered anywhere

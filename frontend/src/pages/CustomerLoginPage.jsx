@@ -69,7 +69,7 @@ export const CustomerLoginPage = () => {
 
     setIsSubmitting(true);
     try {
-      const user = await loginUser(trimmedEmail, passVal, null, { autoRegisterCustomer: true });
+      const user = await loginUser(trimmedEmail, passVal, null);
 
       // If administrator credentials entered, directly navigate to admin console
       if (user.role === 'ADMIN') {
