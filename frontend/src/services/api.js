@@ -133,6 +133,20 @@ export const register = async (userData) => {
     if (trimmedEmail && userData?.password) {
       saveLocalCredential(trimmedEmail, userData.password);
     }
+    if (response.data?.user) {
+      try {
+        const currentUsers = getStoredAdminUsers();
+        const exists = currentUsers.some(
+          (u) => u.email?.trim()?.toLowerCase() === trimmedEmail
+        );
+        if (!exists) {
+          localStorage.setItem(
+            'officebite_admin_users',
+            JSON.stringify([response.data.user, ...currentUsers])
+          );
+        }
+      } catch {}
+    }
     return response.data;
   } catch (err) {
     // If backend returned a validation/conflict response (4xx), propagate it
@@ -223,7 +237,7 @@ export const isUserAccessRevoked = (email) => {
   return false;
 };
 
-export const login = async (email, password) => {
+export const login = async (email, password, { autoRegisterCustomer = false } = {}) => {
   const trimmedEmail = email?.trim()?.toLowerCase();
   if (isUserAccessRevoked(trimmedEmail)) {
     const err = new Error('Access Revoked: Staff permissions for this account have been removed by the Administrator.');
@@ -240,30 +254,59 @@ export const login = async (email, password) => {
       { signal: controller.signal }
     );
     clearTimeout(timer);
+    if (trimmedEmail && password) {
+      saveLocalCredential(trimmedEmail, password);
+    }
+    if (response.data?.user) {
+      try {
+        const currentUsers = getStoredAdminUsers();
+        const exists = currentUsers.some(
+          (u) => u.email?.trim()?.toLowerCase() === trimmedEmail
+        );
+        if (!exists) {
+          localStorage.setItem(
+            'officebite_admin_users',
+            JSON.stringify([response.data.user, ...currentUsers])
+          );
+        }
+      } catch {}
+    }
     return response.data;
   } catch (err) {
     if (err.isAccessRevoked) throw err;
 
+    const knownEmails = [
+      'admin@officebite.com',
+      'staff@officebite.com',
+      'chef@officebite.com',
+      'srikanth@gmail.com',
+      ...getStoredAdminUsers().map((u) => u.email?.trim()?.toLowerCase()).filter(Boolean),
+    ];
+
     // If backend explicitly rejected credentials (e.g. 401/403/404), do NOT fall back to offline login
-    if (err.response && err.response.status === 404) {
-      const notFoundErr = new Error('mail id not found');
-      notFoundErr.isEmailNotFound = true;
-      throw notFoundErr;
-    }
-    if (err.response && (err.response.status === 401 || err.response.status === 403)) {
-      const knownEmails = [
-        'admin@officebite.com',
-        'staff@officebite.com',
-        'chef@officebite.com',
-        'srikanth@gmail.com',
-        ...getStoredAdminUsers().map((u) => u.email?.trim()?.toLowerCase()).filter(Boolean),
-      ];
+    if (err.response && (err.response.status === 401 || err.response.status === 403 || err.response.status === 404)) {
       if (trimmedEmail && !knownEmails.includes(trimmedEmail)) {
-        const notFoundErr = new Error('mail id not found');
+        if (autoRegisterCustomer) {
+          try {
+            return await register({
+              name: trimmedEmail.split('@')[0],
+              email: trimmedEmail,
+              password,
+            });
+          } catch (regErr) {
+            if (regErr.response?.status === 409) {
+              const pwErr = new Error('Check your password');
+              pwErr.isInvalidPassword = true;
+              throw pwErr;
+            }
+            throw regErr;
+          }
+        }
+        const notFoundErr = new Error('Check your mail');
         notFoundErr.isEmailNotFound = true;
         throw notFoundErr;
       }
-      const pwErr = new Error('password incorrect!');
+      const pwErr = new Error('Check your password');
       pwErr.isInvalidPassword = true;
       throw pwErr;
     }
@@ -275,7 +318,7 @@ export const login = async (email, password) => {
     if (trimmedEmail) {
       const savedPassword = getLocalCredential(trimmedEmail);
       if (savedPassword !== null && savedPassword !== password) {
-        const pwErr = new Error('password incorrect!');
+        const pwErr = new Error('Check your password');
         pwErr.isInvalidPassword = true;
         throw pwErr;
       }
@@ -329,8 +372,17 @@ export const login = async (email, password) => {
         };
       }
 
+      // If on customer login and email is not registered yet, register and store for Admin visibility
+      if (autoRegisterCustomer) {
+        return await register({
+          name: trimmedEmail.split('@')[0],
+          email: trimmedEmail,
+          password,
+        });
+      }
+
       // Email is not registered anywhere
-      const notFoundErr = new Error('mail id not found');
+      const notFoundErr = new Error('Check your mail');
       notFoundErr.isEmailNotFound = true;
       throw notFoundErr;
     }
@@ -1214,6 +1266,20 @@ export const createAdminUser = async (userData) => {
     clearTimeout(timer);
     if (trimmedEmail && userData?.password) {
       saveLocalCredential(trimmedEmail, userData.password);
+    }
+    if (response.data?.user) {
+      try {
+        const currentUsers = getStoredAdminUsers();
+        const exists = currentUsers.some(
+          (u) => u.email?.trim()?.toLowerCase() === trimmedEmail
+        );
+        if (!exists) {
+          localStorage.setItem(
+            'officebite_admin_users',
+            JSON.stringify([response.data.user, ...currentUsers])
+          );
+        }
+      } catch {}
     }
     return response.data;
   } catch (err) {

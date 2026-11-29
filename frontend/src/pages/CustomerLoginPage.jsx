@@ -69,7 +69,7 @@ export const CustomerLoginPage = () => {
 
     setIsSubmitting(true);
     try {
-      const user = await loginUser(trimmedEmail, passVal, null);
+      const user = await loginUser(trimmedEmail, passVal, null, { autoRegisterCustomer: true });
 
       // If administrator credentials entered, directly navigate to admin console
       if (user.role === 'ADMIN') {
@@ -93,9 +93,9 @@ export const CustomerLoginPage = () => {
     } catch (err) {
       console.error('Customer login error:', err);
       if (err.isEmailNotFound) {
-        setErrorMessage('mail id not found');
+        setErrorMessage('Check your mail');
       } else if (err.isInvalidPassword || err.response?.status === 401 || err.response?.status === 403) {
-        setErrorMessage('password incorrect!');
+        setErrorMessage('Check your password');
       } else {
         setErrorMessage('Please try again');
       }

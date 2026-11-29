@@ -82,9 +82,9 @@ export const AdminLoginPage = () => {
     } catch (err) {
       console.error('Administrator login error:', err);
       if (err.isEmailNotFound) {
-        setErrorMessage('mail id not found');
+        setErrorMessage('Check your mail');
       } else if (err.isInvalidPassword || err.response?.status === 401 || err.response?.status === 403) {
-        setErrorMessage('password incorrect!');
+        setErrorMessage('Check your password');
       } else {
         setErrorMessage('Please try again');
       }

@@ -60,10 +60,10 @@ export const AuthProvider = ({ children }) => {
     setAuthModalOpen(false);
   };
 
-  const loginUser = async (email, password, requiredRoles = null) => {
+  const loginUser = async (email, password, requiredRoles = null, options = {}) => {
     setAuthLoading(true);
     try {
-      const data = await apiLogin(email, password);
+      const data = await apiLogin(email, password, options);
 
       // Verify user's actual role against expected portal roles if specified.
       // SPECIAL RULE: Accounts with ADMIN role have master privileges across all portals
